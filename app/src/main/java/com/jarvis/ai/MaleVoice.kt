@@ -20,15 +20,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Collections
 import java.util.Locale
-import java.util.WeakHashMap
 import kotlin.math.max
 
-// ----- येथे बदल करता येतात -----
+// ----- फक्त हा एकच आवाज -----
 private const val CLOUD_VOICE = "Charon"
-private const val LOCAL_PITCH = 0.55f
-private const val LOCAL_RATE = 0.95f
 private const val MAX_SPOKEN = 450
 private val CLOUD_MODELS = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
 
@@ -85,33 +81,8 @@ private class GeminiTts(private val act: Activity, listener: TextToSpeech.OnInit
     @Volatile private var goodModel: String? = null
     private val ui = Handler(Looper.getMainLooper())
 
-    fun prepare() {
-        setPitch(LOCAL_PITCH)
-        setSpeechRate(LOCAL_RATE)
-    }
-
-    override fun setLanguage(loc: Locale?): Int {
-        val r = super.setLanguage(loc)
-        pickMaleVoice(loc)
-        prepare()
-        return r
-    }
-
-    private fun pickMaleVoice(loc: Locale?) {
-        try {
-            val all = voices ?: return
-            for (v in all) {
-                if (loc != null && v.locale.language != loc.language) continue
-                val n = v.name.lowercase(Locale.ROOT)
-                val missing = v.features?.contains("notInstalled") == true
-                if (!missing && n.contains("male") && !n.contains("female")) {
-                    setVoice(v)
-                    return
-                }
-            }
-        } catch (e: Exception) {
-        }
-    }
+    // फोनचा आवाज कधीच वापरत नाही
+    override fun setLanguage(loc: Locale?): Int = TextToSpeech.LANG_AVAILABLE
 
     // खाली पिवळ्या ओळीत छोटा संदेश दाखवतो
     private fun note(msg: String) {
@@ -130,10 +101,11 @@ private class GeminiTts(private val act: Activity, listener: TextToSpeech.OnInit
         val t = (text?.toString() ?: "").trim()
         if (t.isEmpty()) return TextToSpeech.SUCCESS
         stopCloud()
-        super.stop()
         val key = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("key", "") ?: ""
-        if (key.isEmpty() || System.currentTimeMillis() < blockedUntil) {
-            localSpeak(clip(t))
+        if (key.isEmpty()) {
+            note("⚠ Gemini key नाही. आवाज बंद.")
+        } else if (System.currentTimeMillis() < blockedUntil) {
+            note("⚠ Gemini आवाजाची मर्यादा. थोड्या वेळाने पुन्हा.")
         } else {
             startCloud(t, key)
         }
@@ -142,13 +114,12 @@ private class GeminiTts(private val act: Activity, listener: TextToSpeech.OnInit
 
     override fun stop(): Int {
         stopCloud()
-        return super.stop()
+        return TextToSpeech.SUCCESS
     }
 
     override fun isSpeaking(): Boolean {
         val s = current
-        if (s != null && !s.finished && !s.cancelled) return true
-        return super.isSpeaking()
+        return s != null && !s.finished && !s.cancelled
     }
 
     override fun shutdown() {
@@ -170,34 +141,6 @@ private class GeminiTts(private val act: Activity, listener: TextToSpeech.OnInit
             }
         }
         current = null
-    }
-
-    // फोनचा खोल आवाज (Gemini आवाज न आल्यास). मजकुराप्रमाणे भाषा निवडतो.
-    private fun localSpeak(text: String) {
-        try {
-            var dev = 0
-            var lat = 0
-            for (ch in text) {
-                if (ch in '\u0900'..'\u097F') {
-                    dev++
-                } else if (ch in 'a'..'z' || ch in 'A'..'Z') {
-                    lat++
-                }
-            }
-            if (dev + lat > 0) {
-                if (dev >= lat) {
-                    val r = setLanguage(Locale("mr", "IN"))
-                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        setLanguage(Locale("hi", "IN"))
-                    }
-                } else {
-                    setLanguage(Locale("en", "IN"))
-                }
-            }
-            prepare()
-            super.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
-        } catch (e: Exception) {
-        }
     }
 
     private fun clip(text: String): String {
@@ -230,8 +173,7 @@ private class GeminiTts(private val act: Activity, listener: TextToSpeech.OnInit
                 s.finished = true
                 ui.post {
                     if (!s.cancelled) {
-                        note("⚠ Gemini आवाज आला नाही (मर्यादा किंवा इंटरनेट). फोनचा आवाज वापरला.")
-                        localSpeak(spoken)
+                        note("⚠ Gemini आवाज आला नाही (मर्यादा किंवा इंटरनेट). आवाज बंद.")
                     }
                 }
             } else {
@@ -377,40 +319,26 @@ private class GeminiTts(private val act: Activity, listener: TextToSpeech.OnInit
     }
 }
 
-private val pending: MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
-
+// जुन्या आवाजाच्या जागी लगेच Charon बसवतो. फोनचा आवाज कधीच येत नाही.
 private fun installJarvisVoice(act: Activity) {
     try {
         val f = act.javaClass.getDeclaredField("tts")
         f.isAccessible = true
         if (f.get(act) is GeminiTts) return
-        if (pending.contains(act)) return
-        pending.add(act)
-        var created: GeminiTts? = null
-        created = GeminiTts(act, TextToSpeech.OnInitListener { _ ->
-            try {
-                val c = created
-                if (c != null) {
-                    if (act.isDestroyed || act.isFinishing) {
-                        c.shutdown()
-                    } else {
-                        c.prepare()
-                        val old = f.get(act) as? TextToSpeech
-                        f.set(act, c)
-                        try {
-                            val r = act.javaClass.getDeclaredField("ttsReady")
-                            r.isAccessible = true
-                            r.setBoolean(act, true)
-                        } catch (e: Exception) {
-                        }
-                        old?.stop()
-                        old?.shutdown()
-                    }
-                }
-            } catch (e: Exception) {
-            }
-            pending.remove(act)
-        })
+        val created = GeminiTts(act, TextToSpeech.OnInitListener { _ -> })
+        val old = f.get(act) as? TextToSpeech
+        f.set(act, created)
+        try {
+            val r = act.javaClass.getDeclaredField("ttsReady")
+            r.isAccessible = true
+            r.setBoolean(act, true)
+        } catch (e: Exception) {
+        }
+        try {
+            old?.stop()
+            old?.shutdown()
+        } catch (e: Exception) {
+        }
     } catch (e: Exception) {
     }
 }
@@ -422,7 +350,10 @@ private object JarvisVoiceHook : Application.ActivityLifecycleCallbacks {
         installJarvisVoice(activity)
     }
 
-    override fun onActivityResumed(activity: Activity) {}
+    override fun onActivityResumed(activity: Activity) {
+        installJarvisVoice(activity)
+    }
+
     override fun onActivityPaused(activity: Activity) {}
     override fun onActivityStopped(activity: Activity) {}
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
