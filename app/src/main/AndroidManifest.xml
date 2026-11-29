@@ -56,26 +56,6 @@
 
         </activity>
 
-        <provider
-            android:name=".MaleVoiceInit"
-            android:authorities="com.jarvis.ai.malevoiceinit"
-            android:exported="false" />
-
-        <provider
-            android:name=".VoiceModeInit"
-            android:authorities="com.jarvis.ai.voicemodeinit"
-            android:exported="false" />
-
-        <provider
-            android:name=".IncognitoInit"
-            android:authorities="com.jarvis.ai.incognitoinit"
-            android:exported="false" />
-
-        <provider
-            android:name=".PhoneGuardInit"
-            android:authorities="com.jarvis.ai.phoneguardinit"
-            android:exported="false" />
-
     </application>
 
 </manifest>
