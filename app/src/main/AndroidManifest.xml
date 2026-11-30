@@ -44,11 +44,6 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
 
-        <provider
-            android:name=".CrashInit"
-            android:authorities="com.jarvis.ai.crashinit"
-            android:exported="false" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -60,26 +55,6 @@
             </intent-filter>
 
         </activity>
-
-        <provider
-            android:name=".MaleVoiceInit"
-            android:authorities="com.jarvis.ai.malevoiceinit"
-            android:exported="false" />
-
-        <provider
-            android:name=".VoiceModeInit"
-            android:authorities="com.jarvis.ai.voicemodeinit"
-            android:exported="false" />
-
-        <provider
-            android:name=".IncognitoInit"
-            android:authorities="com.jarvis.ai.incognitoinit"
-            android:exported="false" />
-
-        <provider
-            android:name=".PhoneGuardInit"
-            android:authorities="com.jarvis.ai.phoneguardinit"
-            android:exported="false" />
 
     </application>
 
