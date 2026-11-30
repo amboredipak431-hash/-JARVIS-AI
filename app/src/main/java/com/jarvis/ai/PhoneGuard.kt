@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import java.util.Locale
 import java.util.WeakHashMap
 import kotlin.math.min
@@ -364,23 +365,31 @@ private fun gFindApps(act: Activity, query: String): List<AppHit> {
 private class GuardBridge(private val act: Activity) {
 
     private fun method(name: String, vararg types: Class<*>): java.lang.reflect.Method? {
-        return try {
-            val m = act.javaClass.getDeclaredMethod(name, *types)
-            m.isAccessible = true
-            m
-        } catch (e: Exception) {
-            null
+        var c: Class<*>? = act.javaClass
+        while (c != null && c != Activity::class.java) {
+            try {
+                val m = c.getDeclaredMethod(name, *types)
+                m.isAccessible = true
+                return m
+            } catch (e: Exception) {
+            }
+            c = c.superclass
         }
+        return null
     }
 
     private fun field(name: String): java.lang.reflect.Field? {
-        return try {
-            val f = act.javaClass.getDeclaredField(name)
-            f.isAccessible = true
-            f
-        } catch (e: Exception) {
-            null
+        var c: Class<*>? = act.javaClass
+        while (c != null && c != Activity::class.java) {
+            try {
+                val f = c.getDeclaredField(name)
+                f.isAccessible = true
+                return f
+            } catch (e: Exception) {
+            }
+            c = c.superclass
         }
+        return null
     }
 
     private val mHandle = method("handle", String::class.java)
@@ -741,7 +750,16 @@ private fun gSend(act: Activity, b: GuardBridge, input: EditText) {
         if (mini != null) {
             input.setText("")
             b.addMsg("You", q)
-            jarvisRunMini(act, mini, { s -> b.say(s) }, b.isMarathi())
+            try {
+                jarvisRunMini(act, mini, { s -> b.say(s) }, b.isMarathi())
+            } catch (e: Throwable) {
+                b.say(
+                    b.t(
+                        "सर, मिनी स्क्रीन उघडता आली नाही: ",
+                        "Sir, could not open the mini screen: "
+                    ) + e.javaClass.simpleName + " " + (e.message ?: "")
+                )
+            }
             return
         }
 
@@ -782,7 +800,8 @@ private fun gSend(act: Activity, b: GuardBridge, input: EditText) {
 }
 
 private val guardBridges = WeakHashMap<Activity, GuardBridge>()
-private val guardPatched = WeakHashMap<View, Boolean>()
+private val guardWarned = WeakHashMap<Activity, Boolean>()
+private val guardOk = WeakHashMap<Activity, Boolean>()
 
 private fun gCollect(v: View, out: MutableList<View>) {
     out.add(v)
@@ -793,6 +812,7 @@ private fun gCollect(v: View, out: MutableList<View>) {
     }
 }
 
+// दर दीड सेकंदाला हे चालतं, म्हणून आपला पहारा नेहमी शेवटचा राहतो
 private fun gPatch(act: Activity) {
     try {
         val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return
@@ -813,16 +833,28 @@ private fun gPatch(act: Activity) {
         }
         val inp = input ?: return
         val btn = send ?: return
-        if (guardPatched[btn] == true) return
         val bridge = guardBridges.getOrPut(act) { GuardBridge(act) }
-        if (!bridge.ready()) return
-        guardPatched[btn] = true
+        if (!bridge.ready()) {
+            if (guardWarned[act] != true) {
+                guardWarned[act] = true
+                Toast.makeText(act, "PhoneGuard: JARVIS चा handle सापडला नाही", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         btn.setOnClickListener { gSend(act, bridge, inp) }
+        if (guardOk[act] != true) {
+            guardOk[act] = true
+            Toast.makeText(act, "PhoneGuard चालू", Toast.LENGTH_SHORT).show()
+        }
     } catch (e: Exception) {
     }
 }
 
 private object PhoneGuardHook : Application.ActivityLifecycleCallbacks {
+    private val h = Handler(Looper.getMainLooper())
+    private val loops = WeakHashMap<Activity, Runnable>()
+    private val ticks = WeakHashMap<Activity, Int>()
+
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 
     override fun onActivityStarted(activity: Activity) {
@@ -831,16 +863,39 @@ private object PhoneGuardHook : Application.ActivityLifecycleCallbacks {
 
     override fun onActivityResumed(activity: Activity) {
         gPatch(activity)
-        val h = Handler(Looper.getMainLooper())
-        h.postDelayed({ gPatch(activity) }, 800L)
-        h.postDelayed({ gPatch(activity) }, 2500L)
+        val old = loops[activity]
+        if (old != null) {
+            h.removeCallbacks(old)
+        }
+        val r = object : Runnable {
+            override fun run() {
+                gPatch(activity)
+                val n = (ticks[activity] ?: 0) + 1
+                ticks[activity] = n
+                if (n == 8 && guardOk[activity] != true && guardWarned[activity] != true) {
+                    guardWarned[activity] = true
+                    Toast.makeText(activity, "PhoneGuard: SEND बटण सापडलं नाही", Toast.LENGTH_LONG).show()
+                }
+                h.postDelayed(this, 1500L)
+            }
+        }
+        loops[activity] = r
+        h.postDelayed(r, 700L)
     }
 
-    override fun onActivityPaused(activity: Activity) {}
+    override fun onActivityPaused(activity: Activity) {
+        val r = loops.remove(activity)
+        if (r != null) {
+            h.removeCallbacks(r)
+        }
+    }
+
     override fun onActivityStopped(activity: Activity) {}
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+
     override fun onActivityDestroyed(activity: Activity) {
         guardBridges.remove(activity)
+        loops.remove(activity)
     }
 }
 
