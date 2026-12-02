@@ -1,4 +1,4 @@
- package com.jarvis.ai
+   package com.jarvis.ai
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -28,7 +28,7 @@ import java.net.URL
 
 class JarvisApplication : Application() {
 
-    private var pxIncognito = false
+    var pxIncognito = false
     private var pxSkip = false
     private var pxCurrentId: Long? = null
 
@@ -167,7 +167,7 @@ class JarvisApplication : Application() {
         val all = ArrayList<View>()
         collect(layout, all)
         for (v in all) {
-            if (v is HorizontalScrollView && v.childCount > 0) {
+            if (v is HorizontalScrollView && v.childCount > 0 && v.tag != "brain-chips") {
                 v.getChildAt(0).visibility = View.GONE
             }
         }
@@ -303,13 +303,14 @@ class JarvisApplication : Application() {
         val models = listOf("gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash")
         for (m in models) {
             try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + key)
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent")
                 val c = url.openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
                 c.connectTimeout = 10000
                 c.readTimeout = 45000
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
+                c.setRequestProperty("x-goog-api-key", key)
                 c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 if (c.responseCode != 200) continue
                 val resp = c.inputStream.bufferedReader(Charsets.UTF_8).readText()
