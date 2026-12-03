@@ -47,7 +47,8 @@ import kotlin.math.min
 // ---------- GNM अभ्यासक्रम (वर्ष | विषय | मराठी नाव | शोधशब्द | chapters) ----------
 // हा INC च्या GNM आराखड्यावर आधारित अंदाजे आराखडा आहे. तुमच्या पुस्तकातील chapter क्रमांक वेगळे असू शकतात.
 
-private const val ST_SYLLABUS =
+private val ST_SYLLABUS: String = StudySyllabus.TEXT
+private const val ST_SYLLABUS_OLD =
     "1|Anatomy & Physiology|शरीररचना व शरीरक्रियाशास्त्र|anatomy,physiology,a&p,शरीररचना,शरीरक्रिया|" +
         "Introduction to anatomy and physiology;Cell and tissues;Skeletal system (bones and joints);Muscular system;Blood and lymphatic system;Cardiovascular system;Respiratory system;Digestive system;Excretory (urinary) system;Nervous system;Endocrine system;Reproductive system;Sensory organs and skin\n" +
         "1|Microbiology|सूक्ष्मजीवशास्त्र|microbiology,micro,सूक्ष्मजीव|" +
