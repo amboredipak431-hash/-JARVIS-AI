@@ -71,6 +71,11 @@
             android:authorities="com.jarvis.ai.phoneguardinit"
             android:exported="false" />
 
+        <provider
+            android:name=".StudyInit"
+            android:authorities="com.jarvis.ai.studyinit"
+            android:exported="false" />
+
     </application>
 
 </manifest>
