@@ -260,8 +260,17 @@ class MainActivity : Activity() {
             }
             sb.append("\n")
         }
-        chatView.text = sb
-        scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
+                chatView.text = sb
+        val cv = chatView.text
+        if (cv is android.text.Spannable) {
+            android.text.Selection.setSelection(cv, cv.length)
+        }
+        scrollView.post {
+            val ch = scrollView.getChildAt(0)
+            if (ch != null) {
+                scrollView.scrollTo(0, Math.max(0, ch.height - scrollView.height))
+            }
+        }
     }
 
     private fun newChat() {
@@ -970,11 +979,7 @@ class MainActivity : Activity() {
         s += when (lengthMode) {
             0 -> " Keep the answer under 60 words and do not use headings."
             1 -> " Keep the answer around 150 words. Use a few short bullet points when helpful."
-            else -> " Give a detailed, well organised answer like a research assistant. " +
-                "First give the direct answer in 1 or 2 sentences. Then add sections with short headings " +
-                "(lines starting with ## ) and bullet points (lines starting with - ) covering the key facts, " +
-                "causes, examples and steps. End with a one-line summary. " +
-                "Usually 250 to 450 words. For a greeting or a very small question keep it short."
+                        else -> " Answer like a deep research assistant. Give a thorough, well organised answer, long when the topic deserves it (usually 500 to 1000 words). Start with a direct answer in 2 lines. Then use ## headings, for example: background and definitions, how it works step by step, key points or causes, a markdown table that compares options or lists facts, real examples, advantages and limits, common mistakes and myths, and practical advice. Use **bold** for key terms. Explain why, not only what. Give important numbers, dates and names when you know them, and say clearly when you are unsure or when facts may have changed. Keep technical terms in English in brackets next to the Marathi word. End with ## Quick Summary (3 to 5 bullets) and ## Conclusion. For a greeting or a one-line factual question, keep the answer short."
         }
         if (notes.isNotEmpty()) {
             s += " Things the user asked you to remember (use them when relevant): " + notes.replace("\n", "; ")
