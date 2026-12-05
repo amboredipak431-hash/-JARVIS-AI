@@ -18,7 +18,7 @@ object PhoneCommands {
     fun handle(context: Context, text: String): String? {
         val t = text.trim()
         val lower = t.lowercase()
-        if (ytWords.none { lower.contains(it) }) return null
+        if (lower.isNotEmpty()) return null
 
         val query = lower.split(" ", ",", ".")
             .filter { it.isNotBlank() && it !in noise }
