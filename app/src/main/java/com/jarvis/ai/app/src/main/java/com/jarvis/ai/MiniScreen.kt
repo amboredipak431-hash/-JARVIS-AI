@@ -121,9 +121,10 @@ private val MINI_NOISE = setOf(
 )
 
 fun jarvisParseMini(t: String): MiniCmd? {
-    if (gHasAny(t, G_QUESTION)) return null
-    if (!gHasAny(t, MINI_CMD)) return null
+        if (gHasAny(t, G_QUESTION)) return null
     val words = gWords(t)
+    val hasCmd = gHasAny(t, MINI_CMD)
+    if (!hasCmd && words.size > 3) return null
 
     for (spec in MINI_WEB) {
         if (gHasAny(t, spec.names)) {
@@ -137,6 +138,7 @@ fun jarvisParseMini(t: String): MiniCmd? {
         }
     }
 
+        if (!hasCmd) return null
     if (gHasAny(t, MINI_GALLERY_KEYS)) {
         var video = gHasAny(t, MINI_VIDEO)
         var photo = gHasAny(t, MINI_PHOTO)
