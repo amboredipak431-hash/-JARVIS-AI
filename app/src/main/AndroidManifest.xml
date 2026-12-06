@@ -81,11 +81,6 @@
             android:authorities="com.jarvis.ai.studyplusinit"
             android:exported="false" />
 
-        <provider
-            android:name=".EnglishCoachInit"
-            android:authorities="com.jarvis.ai.englishcoachinit"
-            android:exported="false" />
-
         <receiver
             android:name=".StudyPlusReceiver"
             android:exported="false" />
