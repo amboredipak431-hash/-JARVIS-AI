@@ -94,5 +94,11 @@
             </intent-filter>
         </receiver>
 
+            <provider
+            android:name=".EnglishZeroInit"
+            android:authorities="com.jarvis.ai.englishzeroinit"
+            android:exported="false" />
+
     </application>
+
 </manifest>
