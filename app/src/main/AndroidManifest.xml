@@ -93,7 +93,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
+        
+        <provider
+            android:name=".EnglishZeroInit"
+            android:authorities="com.jarvis.ai.englishzeroinit"
+            android:exported="false" />
 
     </application>
 
