@@ -16,15 +16,11 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import java.util.WeakHashMap
 
 private val hfWatched = WeakHashMap<TextView, Boolean>()
 private val hfLoopId = WeakHashMap<Activity, Int>()
 private var hfCounter = 0
-private var hfTitleOk = false
-private var hfClockOk = false
-private var hfToastDone = false
 
 private fun hfCollect(v: View, out: MutableList<View>) {
     out.add(v)
@@ -68,10 +64,8 @@ private fun hfFix(act: Activity) {
                     if (v.visibility != View.GONE) {
                         v.visibility = View.GONE
                     }
-                    hfClockOk = true
                 } else if (v !is Button && hfIsOldTitle(s)) {
                     v.text = "JARVIS"
-                    hfTitleOk = true
                     if (hfWatched[v] != true) {
                         hfWatched[v] = true
                         val tv = v
@@ -93,7 +87,6 @@ private fun hfFix(act: Activity) {
                     if (v.visibility != View.GONE) {
                         v.visibility = View.GONE
                     }
-                    hfClockOk = true
                 }
             }
         }
@@ -121,20 +114,6 @@ private object HfHook : Application.ActivityLifecycleCallbacks {
             }
         }
         h.post(r)
-        if (!hfToastDone) {
-            hfToastDone = true
-            h.postDelayed({
-                try {
-                    Toast.makeText(
-                        activity,
-                        "HeaderFix चालू — नाव: " + (if (hfTitleOk) "✓" else "✗") +
-                            ", घड्याळ: " + (if (hfClockOk) "✓" else "✗"),
-                        Toast.LENGTH_LONG
-                    ).show()
-                } catch (e: Exception) {
-                }
-            }, 4000L)
-        }
     }
 
     override fun onActivityPaused(activity: Activity) {
