@@ -1,0 +1,75 @@
+name: JARVIS Signed APK
+
+on:
+  workflow_run:
+    workflows: ["JARVIS Android APK"]
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: jarvis-signed-apk
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download the built APK
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+
+      - name: Create the permanent signing key (only the first time)
+        run: |
+          if [ ! -f signing/jarvis.keystore ]; then
+            mkdir -p signing
+            keytool -genkeypair -keystore signing/jarvis.keystore -storetype PKCS12 \
+              -alias jarvis -keyalg RSA -keysize 2048 -validity 36500 \
+              -storepass jarvis-signing -keypass jarvis-signing \
+              -dname "CN=JARVIS AI, O=Dipak, C=IN"
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add -f signing/jarvis.keystore
+            git commit -m "Add permanent signing key"
+            git push origin HEAD:${{ github.event.repository.default_branch }}
+          fi
+
+      - name: Sign the APK with the permanent key
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APK=$(find built -name "*.apk" | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "No APK found in the downloaded files:"
+            ls -R built
+            exit 1
+          fi
+          echo "Found: $APK"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -n 1)
+          mkdir -p signed
+          "$BT/apksigner" sign --ks signing/jarvis.keystore --ks-pass pass:jarvis-signing \
+            --key-pass pass:jarvis-signing --ks-key-alias jarvis \
+            --out signed/JARVIS-signed.apk "$APK"
+          "$BT/apksigner" verify --print-certs signed/JARVIS-signed.apk
+
+      - name: Upload the signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-signed-apk
+          path: signed/JARVIS-signed.apk
