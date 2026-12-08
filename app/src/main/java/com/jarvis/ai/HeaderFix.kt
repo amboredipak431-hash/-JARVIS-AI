@@ -14,65 +14,86 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import java.util.WeakHashMap
 
-private val ezWatched = WeakHashMap<TextView, Boolean>()
-private val ezLoopId = WeakHashMap<Activity, Int>()
-private var ezCounter = 0
+private val hfWatched = WeakHashMap<TextView, Boolean>()
+private val hfLoopId = WeakHashMap<Activity, Int>()
+private var hfCounter = 0
+private var hfTitleOk = false
+private var hfClockOk = false
+private var hfToastDone = false
 
-private fun ezCollect(v: View, out: MutableList<View>) {
+private fun hfCollect(v: View, out: MutableList<View>) {
     out.add(v)
     if (v is ViewGroup) {
         for (i in 0 until v.childCount) {
-            ezCollect(v.getChildAt(i), out)
+            hfCollect(v.getChildAt(i), out)
         }
     }
 }
 
-private fun ezIsJarvis(s: String): Boolean {
-    return s != "JARVIS" && s.replace(".", "").replace(" ", "").uppercase() == "JARVIS"
+private fun hfLetters(s: String): String {
+    val sb = StringBuilder()
+    for (ch in s) {
+        if (ch.isLetter()) sb.append(ch)
+    }
+    return sb.toString().uppercase()
 }
 
-// नाव "JARVIS" करतो आणि 🕘 घड्याळ लपवतो (हिस्टरी ⚙ मध्येच आहे)
-private fun ezFixHeader(act: Activity) {
+// "J.A.R.V.I.S" सारखं कोणतंही रूप ओळखतो
+private fun hfIsOldTitle(s: String): Boolean {
+    return s.length <= 20 && s != "JARVIS" && hfLetters(s) == "JARVIS"
+}
+
+// घड्याळाचं कोणतंही इमोजी (एकटं चिन्ह असेल तरच)
+private fun hfIsClock(s: String): Boolean {
+    val t = s.replace("\uFE0F", "").trim()
+    if (t.isEmpty()) return false
+    if (t.codePointCount(0, t.length) != 1) return false
+    val cp = t.codePointAt(0)
+    return (cp in 0x1F550..0x1F567) || cp == 0x1F570 || cp == 0x231A
+}
+
+private fun hfFix(act: Activity) {
     try {
-        val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return
         val all = ArrayList<View>()
-        ezCollect(content, all)
-        var gear: Button? = null
+        hfCollect(act.window.decorView, all)
         for (v in all) {
-            if (v is Button && (v.text?.toString() ?: "") == "⚙") {
-                gear = v
-                break
-            }
-        }
-        val header = gear?.parent as? ViewGroup ?: return
-        val inside = ArrayList<View>()
-        ezCollect(header, inside)
-        for (v in inside) {
             if (v is TextView) {
                 val s = v.text?.toString() ?: ""
-                if (s.contains("🕘")) {
+                if (hfIsClock(s)) {
                     if (v.visibility != View.GONE) {
                         v.visibility = View.GONE
                     }
-                } else if (v !is Button && ezIsJarvis(s)) {
+                    hfClockOk = true
+                } else if (v !is Button && hfIsOldTitle(s)) {
                     v.text = "JARVIS"
-                }
-                if (v !is Button && ezWatched[v] != true) {
-                    ezWatched[v] = true
-                    val tv = v
-                    tv.addTextChangedListener(object : TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                        override fun afterTextChanged(s: Editable?) {
-                            val x = s?.toString() ?: ""
-                            if (ezIsJarvis(x)) {
-                                tv.post { tv.text = "JARVIS" }
+                    hfTitleOk = true
+                    if (hfWatched[v] != true) {
+                        hfWatched[v] = true
+                        val tv = v
+                        tv.addTextChangedListener(object : TextWatcher {
+                            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                            override fun afterTextChanged(s: Editable?) {
+                                val x = s?.toString() ?: ""
+                                if (hfIsOldTitle(x)) {
+                                    tv.post { tv.text = "JARVIS" }
+                                }
                             }
-                        }
-                    })
+                        })
+                    }
+                }
+            } else if (v is ImageView) {
+                val d = v.contentDescription?.toString()?.lowercase() ?: ""
+                if (d.contains("history") || d.contains("session") || d.contains("हिस्टरी")) {
+                    if (v.visibility != View.GONE) {
+                        v.visibility = View.GONE
+                    }
+                    hfClockOk = true
                 }
             }
         }
@@ -80,30 +101,44 @@ private fun ezFixHeader(act: Activity) {
     }
 }
 
-private object EzHook : Application.ActivityLifecycleCallbacks {
+private object HfHook : Application.ActivityLifecycleCallbacks {
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 
     override fun onActivityStarted(activity: Activity) {
-        ezFixHeader(activity)
+        hfFix(activity)
     }
 
     override fun onActivityResumed(activity: Activity) {
-        ezCounter++
-        val id = ezCounter
-        ezLoopId[activity] = id
+        hfCounter++
+        val id = hfCounter
+        hfLoopId[activity] = id
         val h = Handler(Looper.getMainLooper())
         val r = object : Runnable {
             override fun run() {
-                if (ezLoopId[activity] != id || activity.isFinishing) return
-                ezFixHeader(activity)
+                if (hfLoopId[activity] != id || activity.isFinishing) return
+                hfFix(activity)
                 h.postDelayed(this, 1500L)
             }
         }
         h.post(r)
+        if (!hfToastDone) {
+            hfToastDone = true
+            h.postDelayed({
+                try {
+                    Toast.makeText(
+                        activity,
+                        "HeaderFix चालू — नाव: " + (if (hfTitleOk) "✓" else "✗") +
+                            ", घड्याळ: " + (if (hfClockOk) "✓" else "✗"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                }
+            }, 4000L)
+        }
     }
 
     override fun onActivityPaused(activity: Activity) {
-        ezLoopId[activity] = -1
+        hfLoopId[activity] = -1
     }
 
     override fun onActivityStopped(activity: Activity) {}
@@ -118,7 +153,7 @@ class EnglishZeroInit : ContentProvider() {
     override fun onCreate(): Boolean {
         val c = context
         val app = c?.applicationContext as? Application
-        app?.registerActivityLifecycleCallbacks(EzHook)
+        app?.registerActivityLifecycleCallbacks(HfHook)
         return true
     }
 
