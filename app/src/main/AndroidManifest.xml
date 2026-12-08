@@ -98,7 +98,16 @@
             android:name=".EnglishZeroInit"
             android:authorities="com.jarvis.ai.englishzeroinit"
             android:exported="false" />
+        <activity
+            android:name=".BackupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <provider
+            android:name=".SafeToolsInit"
+            android:authorities="com.jarvis.ai.safetoolsinit"
+            android:exported="false" />
     </application>
 
 </manifest>
