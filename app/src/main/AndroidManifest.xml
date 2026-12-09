@@ -108,6 +108,10 @@
             android:name=".SafeToolsInit"
             android:authorities="com.jarvis.ai.safetoolsinit"
             android:exported="false" />
+                <provider
+            android:name=".HandNotesInit"
+            android:authorities="com.jarvis.ai.handnotesinit"
+            android:exported="false" />
     </application>
 
 </manifest>
