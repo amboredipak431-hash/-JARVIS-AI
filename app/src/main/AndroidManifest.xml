@@ -158,6 +158,10 @@
             android:name=".AssistEntryInit"
             android:authorities="com.jarvis.ai.assistentryinit"
             android:exported="false" />
-    </application>
+                <provider
+            android:name=".YouTubeKitInit"
+            android:authorities="com.jarvis.ai.youtubekitinit"
+            android:exported="false" />
+        </application>
 
 </manifest>
