@@ -461,6 +461,16 @@ private class YkBridge(
         ui.post { onClose() }
     }
 
+    // पुढच्या सोयी (MP4 वगैरे) वेगळ्या फाईलमध्ये आहेत
+    @JavascriptInterface
+    fun ext(name: String, arg: String): String {
+        return try {
+            ykExtCall(act, name, arg) { fn, a -> call(fn, *a) }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
     @JavascriptInterface
     fun copy(text: String) {
         ui.post {
@@ -814,7 +824,8 @@ private class YkSheet(private val act: Activity) {
         web.addJavascriptInterface(br, "Android")
         col.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        web.loadDataWithBaseURL("https://jarvis.local/", YK_PAGE_HTML, "text/html", "UTF-8", null)
+        val html = YK_PAGE_HTML.replace("</body>", "<script>" + YK_EXTRA_JS + "</script></body>")
+        web.loadDataWithBaseURL("https://jarvis.local/", html, "text/html", "UTF-8", null)
     }
 
     fun show() {
